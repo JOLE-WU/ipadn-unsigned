@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   build:
-    # 需要 Xcode 26/27 的 macOS runner；GitHub 托管镜像默认已装最新 Xcode
-    runs-on: macos-latest
+    # 需要 Xcode 27 的 macOS runner（xcode-27 镜像为 macOS 27 + Xcode 27，arm64）
+    runs-on: xcode-27
     timeout-minutes: 90
     defaults:
       run:
