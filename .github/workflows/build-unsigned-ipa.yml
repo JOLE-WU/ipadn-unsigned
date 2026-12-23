@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   build:
-    # 需要 Xcode 26/27 的 macOS runner；macos-26（arm64）为 GA 镜像
-    runs-on: macos-26
+    # 需要 Xcode 26/27 的 macOS runner；macos-26-intel（x64，Xcode 26.6）与 arm64 是不同资源池
+    runs-on: macos-26-intel
     timeout-minutes: 90
     defaults:
       run:
