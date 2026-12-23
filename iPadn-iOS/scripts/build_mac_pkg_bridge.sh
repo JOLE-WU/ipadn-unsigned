@@ -38,7 +38,7 @@ if [ "$(uname -m)" = "x86_64" ]; then
   # Unicorn 的 CMake 通过探测主机编译器宏来选编译参数；在 x86_64 主机上会加上
   # -mcx16，而 arm64 iOS clang 不认识它。用包装脚本让探测直接看到 iOS arm64 目标。
   CC="$work/ios-clang-wrapper"
-  printf '#!/bin/bash\nexec "%s" -target arm64-apple-ios%s "$@"\n' "$CLANG" "$DEPLOYMENT_TARGET" > "$CC"
+  printf '#!/bin/bash\nexec "%s" -target arm64-apple-ios%s -isysroot "%s" "$@"\n' "$CLANG" "$DEPLOYMENT_TARGET" "$SDKROOT" > "$CC"
   chmod +x "$CC"
 else
   CC="$CLANG"
@@ -46,7 +46,7 @@ fi
 export SDKROOT CC IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
 
 cmake -S unicorn -B unicorn-build \
-  -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDKROOT" \
+  -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_C_COMPILER="$CC" -DCMAKE_OSX_SYSROOT="$SDKROOT" \
   -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
   -DCMAKE_C_FLAGS="-target arm64-apple-ios$DEPLOYMENT_TARGET" \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
