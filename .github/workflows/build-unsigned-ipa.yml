@@ -57,6 +57,15 @@ jobs:
           python3 scripts/verify_project.py
           node scripts/runtime_smoke_test.cjs
 
+      - name: Debug iOS clang link
+        run: |
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          CLANG="$(xcrun --sdk iphoneos --find clang)"
+          echo "SDK=$SDK"
+          echo 'int main(void){return 0;}' > /tmp/t.c
+          "$CLANG" -dM -E - </dev/null | grep -E "__aarch64__|__x86_64__" || true
+          "$CLANG" -target arm64-apple-ios16.0 -isysroot "$SDK" /tmp/t.c -o /tmp/t && echo LINK_OK || echo LINK_FAIL
+
       - name: Build unsigned device IPA (full + lite)
         env:
           IPADN_REQUIRE_MACPKG: "1"
