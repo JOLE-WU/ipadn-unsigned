@@ -1,0 +1,101 @@
+name: Build iPadn Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    # 需要 Xcode 26/27 的 macOS runner；GitHub 托管镜像默认已装最新 Xcode
+    runs-on: macos-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: iPadn-iOS
+        shell: bash
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Go (Mac PKG bridge)
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.x"
+          cache: false
+
+      - name: Set up Rust (native install library)
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          cargo --version
+
+      - name: Select newest Xcode and report SDK
+        run: |
+          chosen=""
+          for pattern in '/Applications/Xcode_27*.app' '/Applications/Xcode_26*.app'; do
+            found="$(ls -d $pattern 2>/dev/null | sort -V | tail -n 1 || true)"
+            if [ -n "$found" ]; then chosen="$found"; break; fi
+          done
+          if [ -n "$chosen" ]; then
+            echo "Selecting $chosen"
+            sudo xcode-select -s "$chosen/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos || true
+          mkdir -p build
+
+      - name: Verify project and bundled runtime
+        run: |
+          python3 scripts/assemble_runtime.py
+          python3 scripts/verify_project.py
+          node scripts/runtime_smoke_test.cjs
+
+      - name: Build unsigned device IPA (full + lite)
+        env:
+          IPADN_REQUIRE_MACPKG: "1"
+          IPADN_REQUIRE_NATIVE: "1"
+        run: |
+          set -o pipefail
+          bash scripts/build_unsigned_ipa.sh 2>&1 | tee build/build.log
+          IPADN_REQUIRE_MACPKG=1 IPADN_REQUIRE_NATIVE=1 python3 scripts/verify_ipa.py build/iPadn-unsigned.ipa
+          shasum -a 256 build/iPadn-unsigned.ipa | tee build/iPadn-unsigned.ipa.sha256
+          python3 scripts/make_lite_ipa.py build/iPadn-unsigned.ipa build/iPadn-lite-unsigned.ipa
+          IPADN_REQUIRE_MACPKG=1 IPADN_REQUIRE_NATIVE=1 python3 scripts/verify_ipa.py --lite build/iPadn-lite-unsigned.ipa
+
+      - name: Upload IPA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: iPadn-unsigned-ipa
+          path: |
+            iPadn-iOS/build/iPadn-unsigned.ipa
+            iPadn-iOS/build/iPadn-unsigned.ipa.sha256
+            iPadn-iOS/build/iPadn-lite-unsigned.ipa
+            iPadn-iOS/build/build.log
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipadn-build-log
+          path: iPadn-iOS/build/build.log
+          if-no-files-found: ignore
+
+      - name: Create GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            iPadn-iOS/build/iPadn-unsigned.ipa
+            iPadn-iOS/build/iPadn-unsigned.ipa.sha256
+            iPadn-iOS/build/iPadn-lite-unsigned.ipa
+          generate_release_notes: true
