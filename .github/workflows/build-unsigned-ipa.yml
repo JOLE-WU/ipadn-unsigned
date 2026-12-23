@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   build:
-    # 需要 Xcode 27 的 macOS runner（xcode-27 镜像为 macOS 27 + Xcode 27，arm64）
-    runs-on: xcode-27
+    # 需要 Xcode 26/27 的 macOS runner；macos-26（arm64）为 GA 镜像
+    runs-on: macos-26
     timeout-minutes: 90
     defaults:
       run:
