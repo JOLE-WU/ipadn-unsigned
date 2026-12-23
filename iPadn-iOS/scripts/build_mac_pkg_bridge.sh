@@ -33,7 +33,16 @@ test "$(git -C ipatool rev-parse HEAD)" = "$IPATOOL_COMMIT"
 patch -d ipatool -p1 < "$project_root/scripts/ipatool-guest-timeout.patch"
 
 SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
-CC="$(xcrun --sdk iphoneos --find clang)"
+CLANG="$(xcrun --sdk iphoneos --find clang)"
+if [ "$(uname -m)" = "x86_64" ]; then
+  # Unicorn 的 CMake 通过探测主机编译器宏来选编译参数；在 x86_64 主机上会加上
+  # -mcx16，而 arm64 iOS clang 不认识它。用包装脚本让探测直接看到 iOS arm64 目标。
+  CC="$work/ios-clang-wrapper"
+  printf '#!/bin/bash\nexec "%s" -target arm64-apple-ios%s "$@"\n' "$CLANG" "$DEPLOYMENT_TARGET" > "$CC"
+  chmod +x "$CC"
+else
+  CC="$CLANG"
+fi
 export SDKROOT CC IPHONEOS_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET"
 
 cmake -S unicorn -B unicorn-build \
